@@ -1,14 +1,21 @@
-# Deploy RESQ AI to Vercel
+# Vercel deployment
 
-1. Push this project to a public GitHub repository.
-2. In Vercel, choose **Add New Project** and import the repository.
-3. Keep **Framework Preset** set to Next.js.
-4. Add variables from `.env.example` only when credentials are available.
-5. Deploy.
-6. Open the deployment URL and verify `/api/health`.
-7. Check the dashboard and incident, route, inventory and delivery pages.
-8. Confirm simulated emergency data is not represented as live.
-9. Inspect Vercel Runtime Logs for errors.
-10. Redeploy after environment-variable changes.
+## Deploy the demonstration
 
-No paid service is required for the core demonstration.
+1. Push the project to the GitHub repository.
+2. Import it in Vercel and select the Next.js framework preset.
+3. Use `npm run build` as the build command; the output directory is managed by Next.js.
+4. The `.env.example` threshold values are optional. No database, auth, or AI credentials are required for the limited demo.
+5. Deploy and verify `/`, `/weather`, `/routes`, `/agents`, `/resources`, `/fleet`, `/orders`, `/deliveries`, and `/api/health`.
+6. On `/orders`, exercise the clearly labelled in-browser simulation; confirm the related inventory, fleet, dashboard, and delivery views update. Refresh and confirm simulated state resets.
+7. Check runtime logs after testing the weather API and confirm `/api/health` continues to report `dispatchEnabled: false`.
+
+## Production limitations and safety
+
+The currently deployed app is a public, non-persistent demo. Its health API accurately reports persistence and authentication as not configured and dispatch as disabled. Open-Meteo is a free external service, but availability and rate limits are controlled by that service; the application caches successful upstream responses for ten minutes and falls back without invented readings.
+
+The workflow controls are client-side demonstrations only. Simulated approvals use no identity check; simulated dispatch does not call an API or move a real vehicle. In-memory actions reset on refresh and are not audit records. Map overlays and any displayed simulated delivery progress are labelled as fictional; only successful weather observations and loaded OSM tiles are classified as live.
+
+Before any real operational use, configure a persistent PostgreSQL service, implement and test migrations and row-level access policies, configure secure server-side authentication and role checks, add transaction-safe mutations and persistent audit storage, and perform security and operational review. These integrations are not present or verified here. Do not put credentials in the client or commit `.env.local`.
+
+No paid service is required for the demo. Vercel deployment readiness does not mean the app is production-ready for emergency operations. Do not configure or advertise real dispatch, persistent approvals, GPS tracking, or database-backed inventory until those services are implemented, secured, and independently verified.

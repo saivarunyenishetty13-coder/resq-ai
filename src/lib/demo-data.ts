@@ -1,34 +1,122 @@
-export const metrics = [
-  { label: "Active Incidents", value: "3", detail: "1 Critical", tone: "red" },
-  { label: "Affected Population", value: "18.4K", detail: "Across 6 zones", tone: "blue" },
-  { label: "Open Requests", value: "12", detail: "4 urgent", tone: "amber" },
-  { label: "Vehicles Available", value: "8", detail: "3 assigned", tone: "green" },
+import type { EmergencyRequest, FleetVehicle, Incident, OrderStatus, OperationalMetrics, ResourceItem } from "./operations/types.ts";
+
+const resourceCatalog: ResourceItem[] = [
+  { id: "water", name: "Drinking Water", category: "Water", totalQuantity: 12840, reservedQuantity: 0, deliveredQuantity: 0, unit: "litres", location: "Begumpet Relief Hub", minimumStock: 5000, source: "SIMULATED", updatedAt: "Demo seed data" },
+  { id: "food", name: "Food Packets", category: "Food", totalQuantity: 7200, reservedQuantity: 0, deliveredQuantity: 0, unit: "packets", location: "Malkajgiri Depot", minimumStock: 3000, source: "SIMULATED", updatedAt: "Demo seed data" },
+  { id: "first-aid", name: "First-aid Kits", category: "Medical", totalQuantity: 840, reservedQuantity: 0, deliveredQuantity: 0, unit: "kits", location: "Begumpet Relief Hub", minimumStock: 300, source: "SIMULATED", updatedAt: "Demo seed data" },
+  { id: "medicine", name: "Essential Medicines", category: "Medical", totalQuantity: 620, reservedQuantity: 0, deliveredQuantity: 0, unit: "units", location: "Secunderabad Clinic", minimumStock: 750, source: "SIMULATED", updatedAt: "Demo seed data" },
+  { id: "blankets", name: "Blankets", category: "Shelter", totalQuantity: 3100, reservedQuantity: 0, deliveredQuantity: 0, unit: "units", location: "Malkajgiri Depot", minimumStock: 1200, source: "SIMULATED", updatedAt: "Demo seed data" },
 ];
 
-export const inventory = [
-  { name: "Drinking Water", qty: 12840, unit: "litres", reserved: 4200, threshold: 5000, tone: "good" },
-  { name: "Food Packets", qty: 7200, unit: "packets", reserved: 3100, threshold: 3000, tone: "good" },
-  { name: "First-aid Kits", qty: 840, unit: "kits", reserved: 520, threshold: 800, tone: "warning" },
-  { name: "Essential Medicines", qty: 620, unit: "units", reserved: 480, threshold: 750, tone: "critical" },
-  { name: "Blankets", qty: 3100, unit: "units", reserved: 900, threshold: 1200, tone: "good" },
+export const demoIncidents: Incident[] = [
+  { id: "INC-0042", name: "Secunderabad Flash Flood", category: "Flood", severity: "CRITICAL", populationAffected: 8420, status: "ACTIVE", affectedZones: ["Tarnaka", "Malkajgiri", "Secunderabad", "Alwal"], source: "SIMULATED" },
+  { id: "INC-0041", name: "Old City Heavy Rainfall", category: "Severe storm", severity: "HIGH", populationAffected: 6180, status: "MONITORING", affectedZones: ["Charminar", "Falaknuma", "Chandrayangutta"], source: "SIMULATED" },
+  { id: "INC-0039", name: "Gachibowli Supply Disruption", category: "Infrastructure", severity: "MEDIUM", populationAffected: 3800, status: "ACTIVE", affectedZones: ["Gachibowli", "Kondapur"], source: "SIMULATED" },
 ];
 
-export const incidents = [
-  { id: "INC-0042", name: "Secunderabad Flash Flood", category: "Flood", severity: "Critical", population: "8,420", status: "Active", zone: "4 zones" },
-  { id: "INC-0041", name: "Old City Heavy Rainfall", category: "Severe storm", severity: "High", population: "6,180", status: "Monitoring", zone: "3 zones" },
-  { id: "INC-0039", name: "Gachibowli Supply Disruption", category: "Infrastructure", severity: "Medium", population: "3,800", status: "Active", zone: "2 zones" },
+export const demoRequests: EmergencyRequest[] = [
+  {
+    id: "ORD-142",
+    incidentId: "INC-0042",
+    title: "Secunderabad flood relief",
+    priority: "CRITICAL",
+    status: "PENDING_APPROVAL",
+    populationAffected: 3200,
+    estimatedLoadKg: 4100,
+    destinationNode: "secunderabad",
+    requirements: [
+      { resourceId: "water", quantity: 2400 },
+      { resourceId: "food", quantity: 1200 },
+      { resourceId: "medicine", quantity: 100 },
+    ],
+    source: "SIMULATED",
+  },
+  {
+    id: "ORD-140",
+    incidentId: "INC-0041",
+    title: "Old City meal distribution",
+    priority: "HIGH",
+    status: "RESERVED",
+    populationAffected: 700,
+    estimatedLoadKg: 1600,
+    destinationNode: "charminar",
+    requirements: [{ resourceId: "food", quantity: 500 }, { resourceId: "blankets", quantity: 120 }],
+    source: "SIMULATED",
+  },
+  {
+    id: "ORD-141",
+    incidentId: "INC-0041",
+    title: "Old City shelter supplies",
+    priority: "HIGH",
+    status: "IN_TRANSIT",
+    populationAffected: 1800,
+    estimatedLoadKg: 900,
+    destinationNode: "charminar",
+    requirements: [{ resourceId: "blankets", quantity: 300 }, { resourceId: "food", quantity: 700 }],
+    source: "SIMULATED",
+  },
+  {
+    id: "ORD-139",
+    incidentId: "INC-0039",
+    title: "Gachibowli medical supplies",
+    priority: "MEDIUM",
+    status: "DELIVERED",
+    populationAffected: 900,
+    estimatedLoadKg: 600,
+    destinationNode: "gachibowli",
+    requirements: [{ resourceId: "first-aid", quantity: 80 }],
+    source: "SIMULATED",
+  },
 ];
 
-export const vehicles = [
-  { id: "VH-021", type: "Heavy Truck", status: "Available", capacity: "6,000 kg", location: "Malkajgiri Depot", progress: 0 },
-  { id: "VH-014", type: "Ambulance", status: "In Transit", capacity: "1,200 kg", location: "Near Secunderabad", progress: 68 },
-  { id: "VH-008", type: "Cargo Van", status: "Assigned", capacity: "1,800 kg", location: "Charminar Hub", progress: 34 },
-  { id: "VH-027", type: "4x4 Utility", status: "Available", capacity: "900 kg", location: "Begumpet Base", progress: 0 },
+const reservedStatuses: OrderStatus[] = ["RESERVED", "DISPATCHED", "IN_TRANSIT"];
+export const demoResources = resourceCatalog.map((resource) => ({
+  ...resource,
+  reservedQuantity: demoRequests
+    .filter((order) => reservedStatuses.includes(order.status))
+    .flatMap((order) => order.requirements)
+    .filter((requirement) => requirement.resourceId === resource.id)
+    .reduce((sum, requirement) => sum + requirement.quantity, 0),
+  deliveredQuantity: demoRequests
+    .filter((order) => order.status === "DELIVERED")
+    .flatMap((order) => order.requirements)
+    .filter((requirement) => requirement.resourceId === resource.id)
+    .reduce((sum, requirement) => sum + requirement.quantity, 0),
+}));
+
+export const demoVehicles: FleetVehicle[] = [
+  { id: "VH-021", type: "Heavy Truck", capacityKg: 6000, currentLoadKg: 0, status: "AVAILABLE", locationNode: "malkajgiri", locationLabel: "Malkajgiri Depot", assignedOrderId: null, locationUpdatedAt: "Demo seed data", source: "SIMULATED" },
+  { id: "VH-014", type: "Ambulance", capacityKg: 1200, currentLoadKg: 900, status: "IN_TRANSIT", locationNode: "secunderabad", locationLabel: "Near Secunderabad", assignedOrderId: "ORD-141", locationUpdatedAt: "Demo seed data", source: "SIMULATED" },
+  { id: "VH-008", type: "Cargo Van", capacityKg: 1800, currentLoadKg: 1600, status: "ASSIGNED", locationNode: "charminar", locationLabel: "Charminar Hub", assignedOrderId: "ORD-140", locationUpdatedAt: "Demo seed data", source: "SIMULATED" },
+  { id: "VH-027", type: "4x4 Utility", capacityKg: 900, currentLoadKg: 0, status: "AVAILABLE", locationNode: "begumpet", locationLabel: "Begumpet Base", assignedOrderId: null, locationUpdatedAt: "Demo seed data", source: "SIMULATED" },
 ];
 
-export const activities = [
-  { agent: "Route Optimizer", action: "Candidate route recalculated", detail: "Road closure avoided on NH-44", time: "2 min ago", tone: "blue" },
-  { agent: "Resource Intelligence", action: "Shortage detected", detail: "Essential medicines below threshold", time: "8 min ago", tone: "red" },
-  { agent: "Central Coordinator", action: "Dispatch plan consolidated", detail: "Plan awaiting administrator approval", time: "14 min ago", tone: "amber" },
-  { agent: "Fleet Monitor", action: "Vehicle assignment validated", detail: "VH-014 capacity check passed", time: "21 min ago", tone: "green" },
-];
+const openStatuses: OrderStatus[] = ["DRAFT", "PENDING_APPROVAL", "APPROVED", "RESERVED", "DISPATCHED", "IN_TRANSIT"];
+
+export function calculateMetrics(data: {
+  incidents?: Incident[];
+  requests?: EmergencyRequest[];
+  vehicles?: FleetVehicle[];
+  resources?: ResourceItem[];
+} = {}): OperationalMetrics {
+  const incidents = data.incidents ?? demoIncidents;
+  const requests = data.requests ?? demoRequests;
+  const vehicles = data.vehicles ?? demoVehicles;
+  const resources = data.resources ?? demoResources;
+  const activeIncidents = incidents.filter((incident) => incident.status !== "CLOSED");
+  return {
+    activeIncidents: activeIncidents.length,
+    affectedPopulation: activeIncidents.reduce((sum, incident) => sum + incident.populationAffected, 0),
+    openRequests: requests.filter((request) => openStatuses.includes(request.status)).length,
+    pendingApprovals: requests.filter((request) => request.status === "PENDING_APPROVAL").length,
+    totalVehicles: vehicles.length,
+    availableVehicles: vehicles.filter((vehicle) => vehicle.status === "AVAILABLE").length,
+    assignedVehicles: vehicles.filter((vehicle) => vehicle.status === "ASSIGNED").length,
+    inTransitVehicles: vehicles.filter((vehicle) => vehicle.status === "IN_TRANSIT").length,
+    resources: resources.map((resource) => {
+      const availableQuantity = resource.totalQuantity - resource.reservedQuantity;
+      return { ...resource, availableQuantity, lowStock: availableQuantity < resource.minimumStock };
+    }),
+    source: "SIMULATED",
+  };
+}

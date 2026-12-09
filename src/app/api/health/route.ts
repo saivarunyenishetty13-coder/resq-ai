@@ -5,8 +5,11 @@ export function GET() {
     status: "ok",
     service: "RESQ AI",
     mode: "restricted-demo",
-    databaseConfigured: Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY),
-    geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    persistence: "not-configured",
+    authentication: "not-configured",
+    weather: "Open-Meteo checked per request with fallback",
+    ai: "deterministic software agents; no external AI service",
+    dispatchEnabled: false,
     timestamp: new Date().toISOString(),
   });
 }
