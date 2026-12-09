@@ -1,5 +1,7 @@
 # RESQ AI
 
+**Live demo:** [https://resq-ai-sooty.vercel.app](https://resq-ai-sooty.vercel.app)
+
 RESQ AI is a Next.js emergency operations command centre for coordinating incidents, relief inventory, vehicles, routes, approvals and deliveries. The Hyderabad flood scenario is fictional and clearly labelled demonstration data.
 
 
