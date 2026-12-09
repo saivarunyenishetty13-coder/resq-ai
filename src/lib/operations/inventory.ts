@@ -30,7 +30,9 @@ export function reserveResources(
     if (!Number.isSafeInteger(requirement.quantity) || requirement.quantity <= 0) {
       throw new Error("Reservation quantities must be positive whole numbers.");
     }
-    requested.set(requirement.resourceId, (requested.get(requirement.resourceId) ?? 0) + requirement.quantity);
+    const total = (requested.get(requirement.resourceId) ?? 0) + requirement.quantity;
+    if (!Number.isSafeInteger(total)) throw new Error("Combined reservation quantity is too large.");
+    requested.set(requirement.resourceId, total);
   }
 
   for (const [resourceId, quantity] of requested) {

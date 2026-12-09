@@ -51,8 +51,7 @@ async function runAgent<T>(
         completedAt: new Date().toISOString(),
       },
     };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "The agent failed to complete its task.";
+  } catch {
     return {
       value: null,
       execution: {
@@ -65,7 +64,7 @@ async function runAgent<T>(
         status: "FAILED",
         startedAt,
         completedAt: new Date().toISOString(),
-        error: message,
+        error: "The agent could not complete its task.",
       },
     };
   }

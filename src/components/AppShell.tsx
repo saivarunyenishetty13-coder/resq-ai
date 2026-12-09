@@ -26,6 +26,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   return (
     <div className="min-h-screen bg-[#080e1a] text-[#edf2fb]">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-[#e8edf7] focus:px-4 focus:py-2 focus:text-[#080e1a]">Skip to main content</a>
       <aside className="fixed inset-y-0 left-0 z-30 w-[238px] border-r border-white/[0.07] bg-[#0a111f] px-3 py-5 max-lg:static max-lg:z-auto max-lg:h-auto max-lg:w-full max-lg:border-b max-lg:border-r-0 max-lg:py-3">
         <Link href="/" className="mb-7 flex items-center gap-3 px-3">
           <div className="grid h-9 w-9 place-items-center rounded-lg bg-[#f04444] font-bold shadow-[0_6px_18px_rgba(240,68,68,.25)]">R</div>
@@ -39,7 +40,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
             const Icon = item.icon;
             return (
-              <Link key={item.href} href={item.href} className={`flex h-10 shrink-0 items-center gap-3 rounded-md px-3 text-[13px] transition ${active ? "bg-[#17243a] text-white" : "text-[#97a4bb] hover:bg-white/[0.04] hover:text-white"}`}>
+              <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`flex h-10 shrink-0 items-center gap-3 rounded-md px-3 text-[13px] transition ${active ? "bg-[#17243a] text-white" : "text-[#97a4bb] hover:bg-white/[0.04] hover:text-white"}`}>
                 <Icon size={17} strokeWidth={1.8} className={active ? "text-[#60a5fa]" : ""} />
                 <span className="flex-1">{item.label}</span>
               </Link>
@@ -60,7 +61,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <Link aria-label="View alerts" href="/alerts" className="grid h-9 w-9 place-items-center rounded-md border border-white/[0.07] bg-white/[0.02]"><Bell size={16} /></Link>
           </div>
         </header>
-        <main>{children}</main>
+        <main id="main-content" tabIndex={-1}>{children}</main>
       </div>
     </div>
   );

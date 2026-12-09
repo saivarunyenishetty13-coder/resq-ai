@@ -7,6 +7,7 @@ import { planRoutes } from "../src/lib/operations/route-planner.ts";
 import { executeCoordination } from "../src/lib/operations/agents.ts";
 import { applyDemoWorkflowAction, createDemoWorkflowState } from "../src/lib/operations/demo-workflow.ts";
 import { getWeatherSnapshot, scoreWeatherRisk } from "../src/lib/operations/weather.ts";
+import { ApiInputError, parseCoordinationRequest, parseRouteRequest, readJsonBody } from "../src/lib/operations/api-input.ts";
 
 test("available inventory is total minus reserved and rejects invalid quantities", () => {
   const resource = { totalQuantity: 100, reservedQuantity: 25 };
@@ -23,6 +24,53 @@ test("reservations are validated atomically and reject duplicate or over-allocat
   assert.throws(() => reserveResources(inventory, [{ resourceId: "water", quantity: 21 }], [], "res-2"), /Insufficient/);
   assert.throws(() => reserveResources(inventory, [{ resourceId: "water", quantity: 1 }], ["res-1"], "res-1"), /already exists/);
   assert.throws(() => reserveResources(inventory, [{ resourceId: "water", quantity: -1 }], [], "res-3"), /positive whole numbers/);
+  assert.throws(() => reserveResources(inventory, [
+    { resourceId: "water", quantity: Number.MAX_SAFE_INTEGER },
+    { resourceId: "water", quantity: 1 },
+  ], [], "res-4"), /too large/);
+});
+
+test("API parsers accept only known routes, orders, closures, and fields", () => {
+  assert.deepEqual(parseRouteRequest({ origin: "malkajgiri", destination: "secunderabad", closures: ["malkajgiri-secunderabad"] }), {
+    origin: "malkajgiri",
+    destination: "secunderabad",
+    closures: ["malkajgiri-secunderabad"],
+  });
+  assert.deepEqual(parseCoordinationRequest({ requestId: "ORD-142" }), {
+    requestId: "ORD-142",
+    closures: ["malkajgiri-secunderabad"],
+  });
+  assert.throws(() => parseRouteRequest([]), ApiInputError);
+  assert.throws(() => parseRouteRequest({ origin: "unknown", destination: "secunderabad" }), /known route node/);
+  assert.throws(() => parseRouteRequest({ origin: "malkajgiri", destination: "secunderabad", closures: ["not-a-road"] }), /known road IDs/);
+  assert.throws(() => parseRouteRequest({ origin: "malkajgiri", destination: "secunderabad", extra: true }), /unsupported fields/);
+  assert.throws(() => parseCoordinationRequest({ requestId: "ORD-999" }), /known demo order/);
+  assert.throws(() => parseCoordinationRequest({ requestId: "ORD-142", closures: ["malkajgiri-secunderabad", "malkajgiri-secunderabad"] }), /unique/);
+});
+
+test("JSON request reader validates content type, syntax, and streamed size", async () => {
+  const jsonRequest = (body, headers = {}) => new Request("https://resq.test/api/routes", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body,
+  });
+  assert.deepEqual(await readJsonBody(jsonRequest('{"ok":true}')), { ok: true });
+  await assert.rejects(readJsonBody(new Request("https://resq.test/api/routes", { method: "POST", body: "{}" })), /Content-Type/);
+  await assert.rejects(readJsonBody(jsonRequest("{")), /valid JSON/);
+  await assert.rejects(readJsonBody(jsonRequest("{}", { "content-length": "9000" })), (error) => error instanceof ApiInputError && error.status === 413);
+  const oversized = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(" ".repeat(8193)));
+      controller.close();
+    },
+  });
+  const streamedRequest = new Request("https://resq.test/api/routes", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: oversized,
+    duplex: "half",
+  });
+  await assert.rejects(readJsonBody(streamedRequest), (error) => error instanceof ApiInputError && error.status === 413);
 });
 
 test("demo workflow simulates review, stock reservation, fleet assignment, and delivery in memory", () => {
@@ -70,6 +118,7 @@ test("demo workflow blocks invalid transitions, shortages, and insufficient vehi
   const rejected = applyDemoWorkflowAction(initial, "ORD-142", "REJECT");
   assert.throws(() => applyDemoWorkflowAction(rejected, "ORD-142", "RESERVE"), /Invalid order transition/);
   assert.throws(() => applyDemoWorkflowAction(initial, "ORD-142", "ASSIGN_VEHICLE"), /only be assigned/);
+  assert.throws(() => applyDemoWorkflowAction(initial, "ORD-142", "SIMULATE_DEPARTURE"), /Assign an available demo vehicle/);
 
   const approved = applyDemoWorkflowAction(initial, "ORD-142", "APPROVE");
   const noStock = {
@@ -82,6 +131,7 @@ test("demo workflow blocks invalid transitions, shortages, and insufficient vehi
   assert.equal(noStock.orders.find((order) => order.id === "ORD-142")?.status, "APPROVED");
 
   const reserved = applyDemoWorkflowAction(approved, "ORD-142", "RESERVE");
+  assert.throws(() => applyDemoWorkflowAction(reserved, "ORD-142", "SIMULATE_DEPARTURE"), /Assign an available demo vehicle/);
   const noCapacity = {
     ...reserved,
     vehicles: reserved.vehicles.map((vehicle) => vehicle.status === "AVAILABLE"
@@ -89,6 +139,17 @@ test("demo workflow blocks invalid transitions, shortages, and insufficient vehi
       : vehicle),
   };
   assert.throws(() => applyDemoWorkflowAction(noCapacity, "ORD-142", "ASSIGN_VEHICLE"), /No available demo vehicle/);
+});
+
+test("demo workflow does not allocate an assigned vehicle to a second order", () => {
+  let state = createDemoWorkflowState();
+  state = applyDemoWorkflowAction(state, "ORD-142", "APPROVE");
+  state = applyDemoWorkflowAction(state, "ORD-142", "RESERVE");
+  state = applyDemoWorkflowAction(state, "ORD-142", "ASSIGN_VEHICLE");
+
+  assert.equal(state.vehicles.find((vehicle) => vehicle.id === "VH-021")?.assignedOrderId, "ORD-142");
+  assert.throws(() => applyDemoWorkflowAction(state, "ORD-140", "ASSIGN_VEHICLE"), /No available demo vehicle/);
+  assert.equal(state.vehicles.find((vehicle) => vehicle.id === "VH-021")?.assignedOrderId, "ORD-142");
 });
 
 test("order lifecycle requires authorised approval before reservation and dispatch", () => {
@@ -204,7 +265,7 @@ test("coordination produces six execution records and never dispatches", async (
   assert.ok(result.plan.route.edges.includes("malkajgiri-secunderabad") === false);
 });
 
-test("coordination blocks non-pending orders and preserves failed-agent details", async () => {
+test("coordination blocks invalid orders and does not expose failed-agent internals", async () => {
   const weather = await getWeatherSnapshot("hyderabad", async () => new Response("unavailable", { status: 503 }));
   const result = await executeCoordination("ORD-140", async () => weather);
   assert.equal(result.executions.length, 6);
@@ -217,6 +278,7 @@ test("coordination blocks non-pending orders and preserves failed-agent details"
   });
   assert.equal(failedWeather.executions[0].status, "FAILED");
   assert.equal(failedWeather.plan.status, "BLOCKED");
-  assert.ok(failedWeather.plan.warnings.some((warning) => warning.includes("weather feed failed")));
+  assert.ok(failedWeather.executions[0].error);
+  assert.ok(!JSON.stringify(failedWeather).includes("weather feed failed"));
   assert.equal(failedWeather.plan.dispatchAllowed, false);
 });

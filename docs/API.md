@@ -1,6 +1,6 @@
 # API reference
 
-All JSON responses in the current demo are read-only; there are no authenticated mutation endpoints. The separate browser workflow simulator does not call these APIs and resets when the page is refreshed.
+All JSON responses in the current demo are read-only; there are no authenticated mutation endpoints. The separate browser workflow simulator does not call these APIs and resets when the page is refreshed. POST endpoints require `Content-Type: application/json`, reject unknown fields/IDs, and cap streamed request bodies at 8 KiB. Unexpected server errors return generic messages rather than internal exception text. These endpoints remain public and have no durable rate limiter or authentication; do not send sensitive or operational data.
 
 ## `GET /api/health`
 
@@ -39,7 +39,7 @@ Request:
 }
 ```
 
-Valid nodes and edges are defined in `src/lib/operations/route-planner.ts`. Invalid JSON or IDs return HTTP 400. Successful responses return zero to three routes, `source: "SIMULATED"`, and a notice that the graph is not live or safety-verified. This is not OSRM or OSM road routing.
+Valid nodes and edges are defined in `src/lib/operations/route-planner.ts`. Invalid JSON, unsupported fields, unknown node/road IDs, and duplicate closures return HTTP 400; wrong content type returns 415; oversized bodies return 413. Unexpected calculation failures return a generic HTTP 500 response. Successful responses return zero to three routes, `source: "SIMULATED"`, and a notice that the graph is not live or safety-verified. This is not OSRM or OSM road routing.
 
 ## `POST /api/agents/coordinate`
 
@@ -52,7 +52,7 @@ Request:
 }
 ```
 
-The six deterministic agents execute in sequence and return task/execution IDs, input/output summaries, timestamps, status, a proposed route/vehicle, and warnings. Unknown orders or invalid input return HTTP 400. It does not persist results or mutate orders, inventory, vehicles, or deliveries. `plan.dispatchAllowed` is always `false`.
+The six deterministic agents execute in sequence and return task/execution IDs, input/output summaries, timestamps, status, a proposed route/vehicle, and warnings. Unknown orders or invalid input return HTTP 400; unexpected execution failures return a generic HTTP 500 response. Agent error fields are sanitized and do not include raw exception messages. It does not persist results or mutate orders, inventory, vehicles, or deliveries. `plan.dispatchAllowed` is always `false`.
 
 ## Not implemented
 

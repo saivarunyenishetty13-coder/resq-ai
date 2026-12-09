@@ -4,16 +4,18 @@ Run `npm test`, `npm run lint`, and `npm run build`.
 
 ## Current automated test coverage
 
-The Node built-in test suite covers:
+The Node built-in test suite contains 16 tests covering:
 
-- Inventory arithmetic, invalid values, duplicate reservations, and over-allocation.
+- Inventory arithmetic, invalid values, duplicate reservations, over-allocation, and unsafe combined quantities.
+- API request parsing, known route/order/closure validation, unsupported fields, content type, malformed JSON, and streamed body-size limits.
 - Browser-session workflow simulation through approval/rejection, reservation, vehicle assignment, simulated departure, and completed delivery stock reconciliation.
+- Duplicate vehicle-allocation prevention across sequential order actions.
 - Approval role checks, valid and invalid order transitions, and dispatch prerequisite rules.
 - Vehicle availability, conflicting assignment, and capacity checks.
 - Route alternatives, closure exclusion, and invalid nodes/closures.
 - Dashboard totals and computed inventory availability.
 - Weather risk thresholds, live response parsing, fallback behavior, and unknown risk.
-- Six-agent coordination record output and dispatch remaining disabled.
+- Six-agent coordination records, failed-agent error sanitization, and dispatch remaining disabled.
 
 Weather tests use a mocked fetch response; they do not prove Open-Meteo is reachable. Deployment requests should be verified separately.
 

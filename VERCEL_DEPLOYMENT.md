@@ -9,10 +9,13 @@
 5. Deploy and verify `/`, `/weather`, `/routes`, `/agents`, `/resources`, `/fleet`, `/orders`, `/deliveries`, and `/api/health`.
 6. On `/orders`, exercise the clearly labelled in-browser simulation; confirm the related inventory, fleet, dashboard, and delivery views update. Refresh and confirm simulated state resets.
 7. Check runtime logs after testing the weather API and confirm `/api/health` continues to report `dispatchEnabled: false`.
+8. Confirm API responses include `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy` headers.
 
 ## Production limitations and safety
 
 The currently deployed app is a public, non-persistent demo. Its health API accurately reports persistence and authentication as not configured and dispatch as disabled. Open-Meteo is a free external service, but availability and rate limits are controlled by that service; the application caches successful upstream responses for ten minutes and falls back without invented readings.
+
+The read-only POST APIs validate known demo identifiers, cap JSON bodies at 8 KiB, and sanitize unexpected error responses. They do not authenticate callers or provide durable rate limiting; do not send operational or sensitive data.
 
 The workflow controls are client-side demonstrations only. Simulated approvals use no identity check; simulated dispatch does not call an API or move a real vehicle. In-memory actions reset on refresh and are not audit records. Map overlays and any displayed simulated delivery progress are labelled as fictional; only successful weather observations and loaded OSM tiles are classified as live.
 

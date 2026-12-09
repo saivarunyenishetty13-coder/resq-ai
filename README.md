@@ -13,6 +13,7 @@ RESQ AI is an emergency-response coordination **demonstration**, not an operatio
 - Route planning uses a deterministic shortest-time algorithm over a small illustrative road graph; configured graph closures are excluded. It is not live OSM/OSRM routing and does not guarantee safety.
 - Six deterministic software agents run from the Agents page, return structured execution records, and prepare a review-only plan. The execution results exist only in the response/current browser page session.
 - Pure domain helpers validate inventory reservation arithmetic, order-state transitions, role eligibility, and vehicle capacity.
+- Public read-only POST APIs accept only known demo IDs and road nodes, enforce an 8 KiB JSON body limit, and return generic server errors rather than internal exception text. Browser security headers deny framing and unused device permissions.
 - Inventory, fleet, orders, and deliveries include an explicitly labelled browser-session simulator: fictional review, reservation, vehicle assignment, departure, and delivery steps update the related views and dashboard metrics. Refreshing the page resets this state.
 - `/api/health` reports that persistence, authentication, and dispatch are not configured.
 
@@ -21,6 +22,7 @@ RESQ AI is an emergency-response coordination **demonstration**, not an operatio
 This deployment is a non-persistent demonstration:
 
 - There is no configured PostgreSQL/Supabase database, authentication, role verification, persistent audit log, or durable agent history.
+- API endpoints are public and have no identity verification or durable rate limiting. They are read-only demonstration services; do not send sensitive or operational data.
 - The approval and lifecycle helpers are tested domain logic, not a protected operational API. UI approvals are hypothetical demo actions and do not verify a user or create real approvals.
 - Workflow controls change only in-memory browser demo state. They do not call mutation endpoints, and no stock, vehicle, order, delivery, or audit changes are persisted. “Simulate dispatch” never contacts a dispatch service or moves a real vehicle.
 - The map is an interactive Leaflet map with OpenStreetMap tiles when available; incident, facility, vehicle, and closure overlays use fictional coordinates. There is no live road routing or GPS tracking.

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { calculateMetrics } from "@/lib/demo-data";
 import {
   applyDemoWorkflowAction,
@@ -20,6 +20,7 @@ const DemoOperationsContext = createContext<DemoOperationsValue | null>(null);
 
 export function DemoOperationsProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(createDemoWorkflowState);
+  const stateRef = useRef(state);
   const metrics = useMemo(() => calculateMetrics({
     requests: state.orders,
     vehicles: state.vehicles,
@@ -28,12 +29,14 @@ export function DemoOperationsProvider({ children }: { children: ReactNode }) {
 
   const runAction = useCallback((orderId: string, action: DemoWorkflowAction) => {
     try {
-      setState(applyDemoWorkflowAction(state, orderId, action));
+      const nextState = applyDemoWorkflowAction(stateRef.current, orderId, action);
+      stateRef.current = nextState;
+      setState(nextState);
       return null;
     } catch (error) {
       return error instanceof Error ? error.message : "The simulated workflow action could not be completed.";
     }
-  }, [state]);
+  }, []);
 
   const value = useMemo(() => ({ state, metrics, runAction }), [state, metrics, runAction]);
   return <DemoOperationsContext.Provider value={value}>{children}</DemoOperationsContext.Provider>;
