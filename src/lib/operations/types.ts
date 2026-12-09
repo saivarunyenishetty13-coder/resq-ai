@@ -5,9 +5,13 @@ export type AgentStatus = "SUCCEEDED" | "FAILED";
 export interface AgentExecution {
   agentId: string;
   agentName: string;
+  stage: "INTAKE" | "ANALYSIS" | "SYNTHESIS";
   executionId: string;
   taskId: string;
   inputSummary: string;
+  decision: string;
+  reasoningSummary: string;
+  output: Record<string, unknown> | null;
   outputSummary: string;
   status: AgentStatus;
   startedAt: string;
@@ -85,6 +89,22 @@ export interface FleetVehicle {
   assignedOrderId: string | null;
   locationUpdatedAt: string;
   source: DataSource;
+}
+
+export interface CoordinationSnapshot {
+  orderStatus: OrderStatus;
+  resources: Array<{
+    id: string;
+    totalQuantity: number;
+    reservedQuantity: number;
+  }>;
+  vehicles: Array<{
+    id: string;
+    status: FleetVehicle["status"];
+    currentLoadKg: number;
+    assignedOrderId: string | null;
+    locationNode: string;
+  }>;
 }
 
 export interface Incident {

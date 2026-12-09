@@ -11,10 +11,11 @@ RESQ AI is an emergency-response coordination **demonstration**, not an operatio
 - Weather is fetched from Open-Meteo on request for Hyderabad, Vijayawada, Mumbai, or Delhi. Responses are marked `LIVE` only after a successful, validated response; failures return an explicit `FALLBACK` with unknown risk and no fabricated weather values.
 - Weather thresholds provide advisory risk levels only. They are not flood detection or route-safety determinations.
 - Route planning uses a deterministic shortest-time algorithm over a small illustrative road graph; configured graph closures are excluded. It is not live OSM/OSRM routing and does not guarantee safety.
-- Six deterministic software agents run from the Agents page, return structured execution records, and prepare a review-only plan. The execution results exist only in the response/current browser page session.
+- Six deterministic software agents run as seven ordered stages: Central Coordination receives the incident, five specialists assess weather/resources/fleet/routes/delivery, and Central Coordination synthesizes their outputs. Each execution includes a decision, reasoning summary, structured output, status, timestamps, and a sanitized error when needed.
 - Pure domain helpers validate inventory reservation arithmetic, order-state transitions, role eligibility, and vehicle capacity.
 - Public read-only POST APIs accept only known demo IDs and road nodes, enforce an 8 KiB JSON body limit, and return generic server errors rather than internal exception text. Browser security headers deny framing and unused device permissions.
 - Inventory, fleet, orders, and deliveries include an explicitly labelled browser-session simulator: fictional review, reservation, vehicle assignment, departure, and delivery steps update the related views and dashboard metrics. Refreshing the page resets this state.
+- The Agents page sends a validated snapshot of the current browser-session order, inventory, and fleet state so coordination reflects prior demo actions. It stores up to five coordination results across route navigation. A pending order cannot be simulated as approved from the Orders page until a matching coordination plan is ready; approval, departure, and delivery remain fictional browser-session actions.
 - `/api/health` reports that persistence, authentication, and dispatch are not configured.
 
 ## Important limitations
@@ -43,14 +44,15 @@ See [architecture and workflow diagrams](./docs/ARCHITECTURE.md), [API documenta
 
 ## The six deterministic agents
 
-1. **Weather Intelligence:** consumes a structured Open-Meteo result or explicit unavailable fallback.
-2. **Resource Intelligence:** checks requested quantities against available fictional inventory.
-3. **Fleet Monitoring:** selects vehicles from fictional fleet records with sufficient unoccupied capacity.
-4. **Route Optimisation:** calculates candidate paths over an illustrative graph and excludes supplied closure edges.
-5. **Delivery and Order Management:** validates prerequisites and prepares a proposal only; does not dispatch.
-6. **Central Coordination:** records execution outcomes, consolidates warnings, and ensures the plan is marked as requiring approval or blocked.
+1. **Central Coordination (intake):** identifies the fictional incident and request context before analysis.
+2. **Weather Intelligence:** consumes a structured Open-Meteo result or explicit unavailable fallback; risk remains advisory.
+3. **Resource Intelligence:** compares each requested quantity with available fictional inventory and reports shortages.
+4. **Fleet Monitoring:** selects the smallest eligible vehicle by available capacity and explains the constraint.
+5. **Route Optimisation:** ranks graph candidates, excludes supplied closure edges, and reports weather and safety limitations.
+6. **Delivery and Order Management:** consumes the specialist results and blocks or prepares a proposal; never dispatches.
+7. **Central Coordination (synthesis):** consumes all preceding outputs, reports unresolved risks, and marks the plan blocked or awaiting simulated approval.
 
-An agent execution is not an independent AI model. The implementation uses deterministic code; it does not depend on paid AI APIs.
+Central Coordination is one software agent with two execution stages. Six unique deterministic software agents are represented; no independent AI models are claimed. Each execution includes a decision, concise reasoning summary, structured output, status, timestamps, and sanitized error information when a stage fails.
 
 ## Local setup
 
@@ -77,7 +79,7 @@ Open `http://localhost:3000`. `.env.local` is optional; the example contains onl
 - `GET /api/health` — current capability/configuration disclosure.
 - `GET /api/weather?location=hyderabad` — weather observations/forecast or labelled fallback.
 - `POST /api/routes` — calculate illustrative graph routes; body: `{"origin":"malkajgiri","destination":"secunderabad","closures":["malkajgiri-secunderabad"]}`.
-- `POST /api/agents/coordinate` — execute review-only coordination; body: `{"requestId":"ORD-142"}`. This does not mutate or persist records.
+- `POST /api/agents/coordinate` — execute review-only coordination; accepts a known order ID and optional validated session snapshot. This does not mutate or persist records.
 
 Detailed requests and responses are described in [API docs](./docs/API.md).
 

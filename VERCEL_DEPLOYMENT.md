@@ -7,7 +7,7 @@
 3. Use `npm run build` as the build command; the output directory is managed by Next.js.
 4. The `.env.example` threshold values are optional. No database, auth, or AI credentials are required for the limited demo.
 5. Deploy and verify `/`, `/weather`, `/routes`, `/agents`, `/resources`, `/fleet`, `/orders`, `/deliveries`, and `/api/health`.
-6. On `/orders`, exercise the clearly labelled in-browser simulation; confirm the related inventory, fleet, dashboard, and delivery views update. Refresh and confirm simulated state resets.
+6. On `/agents`, run coordination for the fictional Secunderabad flood order and inspect the seven-stage sequence, resource availability, vehicle fit, route alternatives, and unresolved risks. Follow the link to `/orders`; confirm simulated approval is gated on a non-blocked plan, then simulate reservation, vehicle assignment, departure, and delivery. Confirm dashboard, inventory, fleet, and delivery views stay consistent. Refresh and confirm all session-only state resets.
 7. Check runtime logs after testing the weather API and confirm `/api/health` continues to report `dispatchEnabled: false`.
 8. Confirm API responses include `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy` headers.
 

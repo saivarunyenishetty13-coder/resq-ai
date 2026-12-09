@@ -10,12 +10,14 @@ flowchart LR
   API --> Weather[Open-Meteo]
   API --> Domain[Deterministic domain functions]
   Domain --> Seeds
-  Domain --> Agents[Six structured software agents]
+  Domain --> Agents[Six deterministic agents · seven execution stages]
   Agents --> Plan[Review-only plan response]
+  Plan --> Session[Browser session coordination history]
+  Session --> Sim
   API --> Browser
 ```
 
-No database, authentication provider, persistent event store, or dispatch service is connected. Workflow simulator state survives only client-side route changes, resets on refresh, and is never sent as a mutation to the API. Agent records in the response are execution records for that request only.
+No database, authentication provider, persistent event store, or dispatch service is connected. Workflow simulator state survives only client-side route changes, resets on refresh, and is never sent as a mutation to the API. The browser session retains at most five coordination results across navigation; it is not durable history or an audit record.
 
 ## Agent coordination sequence
 
@@ -28,7 +30,8 @@ sequenceDiagram
   participant F as Fleet Agent
   participant P as Route Agent
   participant D as Delivery/Order Agent
-  U->>C: Request coordination for demo order
+  U->>C: Request coordination with current browser-session snapshot
+  C->>C: Receive incident and order context
   C->>W: Fetch structured current weather
   W-->>C: LIVE observation or FALLBACK unavailable result
   C->>R: Check required quantities against demo stock
@@ -39,8 +42,10 @@ sequenceDiagram
   P-->>C: Candidate graph paths
   C->>D: Validate proposal prerequisites
   D-->>C: Proposal or blocked result
-  C-->>U: Six execution records; dispatch always false
+  C-->>U: Seven stage records; six unique deterministic agents; dispatch always false
 ```
+
+The snapshot contains only allowlisted order status, resource quantities, and vehicle assignment/location-node fields. The API validates IDs, counts, bounds, and status consistency against the fictional seed catalog before analysis. It is an untrusted, user-controlled input for a read-only assessment; it is not saved or used to mutate workflow state.
 
 ## Data relationships
 
@@ -102,7 +107,8 @@ erDiagram
 - Route outputs use `SIMULATED` graph data and explicitly disclaim safety guarantees.
 - Inventory calculations validate non-negative quantities and avoid mutating input.
 - Order transition and assignment helpers reject invalid states/roles/capacity.
-- Coordination only prepares a proposal; API responses hard-code `dispatchAllowed: false`.
+- Central Coordination consumes structured outputs from all preceding stages and records unresolved risks; API responses hard-code `dispatchAllowed: false`.
+- Orders UI requires a matching non-blocked coordination plan before simulated approval; this is a demo sequence guard, not authenticated authorization.
 - UI review/reservation/vehicle/departure/delivery actions are labelled simulations; they neither verify an operator identity nor trigger a real operation.
 
 These in-process helpers are not a substitute for transactional database constraints or server-side user authentication.

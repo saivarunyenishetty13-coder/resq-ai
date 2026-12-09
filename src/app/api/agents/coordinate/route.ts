@@ -23,6 +23,7 @@ export async function POST(request: NextRequest) {
         return getWeatherSnapshot(location as WeatherLocationId, fetch, request.signal);
       },
       input.closures,
+      input.scenario,
     );
     return NextResponse.json(result);
   } catch (error) {

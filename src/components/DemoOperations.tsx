@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import DataSourceBadge from "@/components/DataSourceBadge";
 import { useDemoOperations } from "@/components/DemoOperationsProvider";
 import { availableVehicleCapacity } from "@/lib/operations/demo-workflow";
@@ -20,11 +21,18 @@ function DemoOnlyNotice() {
 }
 
 function WorkflowControls({ order }: { order: EmergencyRequest }) {
-  const { state, runAction } = useDemoOperations();
+  const { state, runAction, coordinationRuns } = useDemoOperations();
   const [feedback, setFeedback] = useState<{ message: string; error: boolean } | null>(null);
   const assignedVehicle = state.vehicles.find((vehicle) => vehicle.assignedOrderId === order.id);
+  const coordination = coordinationRuns.find((run) => run.request.id === order.id);
   let actions: Array<{ action: DemoWorkflowAction; label: string }> = [];
   if (order.status === "PENDING_APPROVAL") {
+    if (!coordination) {
+      return <Link href="/agents" className="text-[10px] text-sky-300 underline underline-offset-2">Run agent coordination before review</Link>;
+    }
+    if (coordination.plan.status === "BLOCKED") {
+      return <span className="text-[10px] text-amber-200">Plan blocked; simulated approval is unavailable.</span>;
+    }
     actions = [
       { action: "APPROVE", label: "Simulate approval" },
       { action: "REJECT", label: "Simulate rejection" },

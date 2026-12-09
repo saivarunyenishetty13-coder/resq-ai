@@ -1,10 +1,18 @@
-import { demoRequests } from "../demo-data.ts";
+import { demoRequests, demoResources, demoVehicles } from "../demo-data.ts";
 import { demoRoads } from "./route-planner.ts";
+import type { CoordinationSnapshot, FleetVehicle, OrderStatus } from "./types.ts";
 
 const MAX_JSON_BODY_BYTES = 8 * 1024;
 const routeNodes = new Set(demoRoads.flatMap((road) => [road.from, road.to]));
 const roadIds = new Set(demoRoads.map((road) => road.id));
 const orderIds = new Set(demoRequests.map((request) => request.id));
+const orderStatuses = new Set<OrderStatus>([
+  "DRAFT", "PENDING_APPROVAL", "APPROVED", "REJECTED", "RESERVED",
+  "DISPATCHED", "IN_TRANSIT", "DELIVERED", "CANCELLED",
+]);
+const vehicleStatuses = new Set<FleetVehicle["status"]>([
+  "AVAILABLE", "ASSIGNED", "IN_TRANSIT", "MAINTENANCE", "UNAVAILABLE",
+]);
 
 export class ApiInputError extends Error {
   readonly status: number;
@@ -25,6 +33,7 @@ export interface RouteRequestInput {
 export interface CoordinationRequestInput {
   requestId: string;
   closures: string[];
+  scenario?: CoordinationSnapshot;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -49,6 +58,93 @@ function parseClosures(value: unknown, defaultValue: string[]): string[] {
   return closures;
 }
 
+function parseScenarioSnapshot(value: unknown): CoordinationSnapshot {
+  if (!isRecord(value)) throw new ApiInputError("Scenario snapshot must be an object.");
+  rejectUnknownKeys(value, ["orderStatus", "resources", "vehicles"]);
+
+  if (typeof value.orderStatus !== "string" || !orderStatuses.has(value.orderStatus as OrderStatus)) {
+    throw new ApiInputError("Scenario snapshot contains an unsupported order status.");
+  }
+  if (!Array.isArray(value.resources) || value.resources.length !== demoResources.length) {
+    throw new ApiInputError("Scenario snapshot must include every known resource.");
+  }
+  if (!Array.isArray(value.vehicles) || value.vehicles.length !== demoVehicles.length) {
+    throw new ApiInputError("Scenario snapshot must include every known vehicle.");
+  }
+
+  const resources = value.resources.map((item: unknown) => {
+    if (!isRecord(item)) throw new ApiInputError("Scenario resource entry is invalid.");
+    rejectUnknownKeys(item, ["id", "totalQuantity", "reservedQuantity"]);
+    const seed = demoResources.find((resource) => resource.id === item.id);
+    if (
+      !seed ||
+      typeof item.totalQuantity !== "number" ||
+      !Number.isSafeInteger(item.totalQuantity) ||
+      item.totalQuantity < 0 ||
+      item.totalQuantity > seed.totalQuantity ||
+      typeof item.reservedQuantity !== "number" ||
+      !Number.isSafeInteger(item.reservedQuantity) ||
+      item.reservedQuantity < 0 ||
+      item.reservedQuantity > item.totalQuantity
+    ) {
+      throw new ApiInputError("Scenario snapshot contains invalid resource quantities.");
+    }
+    return {
+      id: seed.id,
+      totalQuantity: item.totalQuantity,
+      reservedQuantity: item.reservedQuantity,
+    };
+  });
+  if (new Set(resources.map((resource) => resource.id)).size !== demoResources.length) {
+    throw new ApiInputError("Scenario snapshot contains duplicate resources.");
+  }
+
+  const vehicles = value.vehicles.map((item: unknown) => {
+    if (!isRecord(item)) throw new ApiInputError("Scenario vehicle entry is invalid.");
+    rejectUnknownKeys(item, ["id", "status", "currentLoadKg", "assignedOrderId", "locationNode"]);
+    const seed = demoVehicles.find((vehicle) => vehicle.id === item.id);
+    if (
+      !seed ||
+      typeof item.status !== "string" ||
+      !vehicleStatuses.has(item.status as FleetVehicle["status"]) ||
+      typeof item.currentLoadKg !== "number" ||
+      !Number.isSafeInteger(item.currentLoadKg) ||
+      item.currentLoadKg < 0 ||
+      item.currentLoadKg > seed.capacityKg ||
+      (item.assignedOrderId !== null && (typeof item.assignedOrderId !== "string" || !orderIds.has(item.assignedOrderId))) ||
+      typeof item.locationNode !== "string" ||
+      !routeNodes.has(item.locationNode)
+    ) {
+      throw new ApiInputError("Scenario snapshot contains invalid vehicle details.");
+    }
+    const status = item.status as FleetVehicle["status"];
+    const assignedOrderId = item.assignedOrderId as string | null;
+    if (
+      (status === "AVAILABLE" && (assignedOrderId !== null || item.currentLoadKg !== 0)) ||
+      ((status === "ASSIGNED" || status === "IN_TRANSIT") && assignedOrderId === null) ||
+      ((status === "MAINTENANCE" || status === "UNAVAILABLE") && assignedOrderId !== null)
+    ) {
+      throw new ApiInputError("Scenario vehicle status conflicts with its assignment.");
+    }
+    return {
+      id: seed.id,
+      status,
+      currentLoadKg: item.currentLoadKg,
+      assignedOrderId,
+      locationNode: item.locationNode,
+    };
+  });
+  if (new Set(vehicles.map((vehicle) => vehicle.id)).size !== demoVehicles.length) {
+    throw new ApiInputError("Scenario snapshot contains duplicate vehicles.");
+  }
+
+  return {
+    orderStatus: value.orderStatus as OrderStatus,
+    resources,
+    vehicles,
+  };
+}
+
 export function parseRouteRequest(value: unknown): RouteRequestInput {
   if (!isRecord(value)) throw new ApiInputError("A route request object is required.");
   rejectUnknownKeys(value, ["origin", "destination", "closures"]);
@@ -69,13 +165,14 @@ export function parseRouteRequest(value: unknown): RouteRequestInput {
 
 export function parseCoordinationRequest(value: unknown): CoordinationRequestInput {
   if (!isRecord(value)) throw new ApiInputError("A coordination request object is required.");
-  rejectUnknownKeys(value, ["requestId", "closures"]);
+  rejectUnknownKeys(value, ["requestId", "closures", "scenario"]);
   if (typeof value.requestId !== "string" || !orderIds.has(value.requestId)) {
     throw new ApiInputError("A known demo order requestId is required.");
   }
   return {
     requestId: value.requestId,
     closures: parseClosures(value.closures, ["malkajgiri-secunderabad"]),
+    ...(value.scenario === undefined ? {} : { scenario: parseScenarioSnapshot(value.scenario) }),
   };
 }
 

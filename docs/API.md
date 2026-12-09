@@ -48,11 +48,53 @@ Request:
 ```json
 {
   "requestId": "ORD-142",
-  "closures": ["malkajgiri-secunderabad"]
+  "closures": ["malkajgiri-secunderabad"],
+  "scenario": {
+    "orderStatus": "PENDING_APPROVAL",
+    "resources": [
+      { "id": "water", "totalQuantity": 12840, "reservedQuantity": 0 },
+      { "id": "food", "totalQuantity": 7200, "reservedQuantity": 1200 },
+      { "id": "first-aid", "totalQuantity": 840, "reservedQuantity": 0 },
+      { "id": "medicine", "totalQuantity": 620, "reservedQuantity": 0 },
+      { "id": "blankets", "totalQuantity": 3100, "reservedQuantity": 300 }
+    ],
+    "vehicles": [
+      {
+        "id": "VH-021",
+        "status": "AVAILABLE",
+        "currentLoadKg": 0,
+        "assignedOrderId": null,
+        "locationNode": "malkajgiri"
+      },
+      {
+        "id": "VH-014",
+        "status": "IN_TRANSIT",
+        "currentLoadKg": 900,
+        "assignedOrderId": "ORD-141",
+        "locationNode": "secunderabad"
+      },
+      {
+        "id": "VH-008",
+        "status": "ASSIGNED",
+        "currentLoadKg": 1600,
+        "assignedOrderId": "ORD-140",
+        "locationNode": "charminar"
+      },
+      {
+        "id": "VH-027",
+        "status": "AVAILABLE",
+        "currentLoadKg": 0,
+        "assignedOrderId": null,
+        "locationNode": "begumpet"
+      }
+    ]
+  }
 }
 ```
 
-The six deterministic agents execute in sequence and return task/execution IDs, input/output summaries, timestamps, status, a proposed route/vehicle, and warnings. Unknown orders or invalid input return HTTP 400; unexpected execution failures return a generic HTTP 500 response. Agent error fields are sanitized and do not include raw exception messages. It does not persist results or mutate orders, inventory, vehicles, or deliveries. `plan.dispatchAllowed` is always `false`.
+Six deterministic agents run through seven ordered execution stages: Central Coordination intake, weather, resources, fleet, route, delivery/order management, and Central Coordination synthesis. Each record contains its agent/stage IDs, execution/task IDs, input summary, decision, concise reasoning summary, structured output, status, timestamps, and a sanitized error when applicable. The central result consumes the earlier assessments and includes available supplies, vehicle and route recommendations, alternatives, warnings, and unresolved risks. Unknown orders or invalid input return HTTP 400; unexpected execution failures return a generic HTTP 500 response. Results are retained in browser memory across navigation (up to five runs) and reset on refresh. The API does not mutate or persist orders, inventory, vehicles, or deliveries. `plan.dispatchAllowed` is always `false`.
+
+The `scenario` object is optional for API callers. When supplied, it must include every known resource and vehicle exactly once; quantities cannot exceed seed stock or vehicle capacity, and vehicle status must be consistent with assignment fields. The browser UI sends its current session-only workflow snapshot so the agent assessment reflects simulated approval, reservation, assignment, or delivery state. Snapshot values are still client-controlled and are used only for this read-only assessment; they are neither authoritative nor persisted.
 
 ## Not implemented
 

@@ -8,12 +8,15 @@ import {
   type DemoWorkflowAction,
   type DemoWorkflowState,
 } from "@/lib/operations/demo-workflow";
+import type { CoordinationResult } from "@/lib/operations/agents";
 import type { OperationalMetrics } from "@/lib/operations/types";
 
 interface DemoOperationsValue {
   state: DemoWorkflowState;
   metrics: OperationalMetrics;
+  coordinationRuns: CoordinationResult[];
   runAction: (orderId: string, action: DemoWorkflowAction) => string | null;
+  recordCoordination: (result: CoordinationResult) => void;
 }
 
 const DemoOperationsContext = createContext<DemoOperationsValue | null>(null);
@@ -21,6 +24,7 @@ const DemoOperationsContext = createContext<DemoOperationsValue | null>(null);
 export function DemoOperationsProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(createDemoWorkflowState);
   const stateRef = useRef(state);
+  const [coordinationRuns, setCoordinationRuns] = useState<CoordinationResult[]>([]);
   const metrics = useMemo(() => calculateMetrics({
     requests: state.orders,
     vehicles: state.vehicles,
@@ -38,7 +42,17 @@ export function DemoOperationsProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ state, metrics, runAction }), [state, metrics, runAction]);
+  const recordCoordination = useCallback((result: CoordinationResult) => {
+    setCoordinationRuns((previous) => [result, ...previous].slice(0, 5));
+  }, []);
+
+  const value = useMemo(() => ({
+    state,
+    metrics,
+    coordinationRuns,
+    runAction,
+    recordCoordination,
+  }), [state, metrics, coordinationRuns, runAction, recordCoordination]);
   return <DemoOperationsContext.Provider value={value}>{children}</DemoOperationsContext.Provider>;
 }
 

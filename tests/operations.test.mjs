@@ -9,6 +9,20 @@ import { applyDemoWorkflowAction, createDemoWorkflowState } from "../src/lib/ope
 import { getWeatherSnapshot, scoreWeatherRisk } from "../src/lib/operations/weather.ts";
 import { ApiInputError, parseCoordinationRequest, parseRouteRequest, readJsonBody } from "../src/lib/operations/api-input.ts";
 
+function coordinationSnapshot(state, orderId = "ORD-142") {
+  return {
+    orderStatus: state.orders.find((order) => order.id === orderId).status,
+    resources: state.resources.map(({ id, totalQuantity, reservedQuantity }) => ({ id, totalQuantity, reservedQuantity })),
+    vehicles: state.vehicles.map(({ id, status, currentLoadKg, assignedOrderId, locationNode }) => ({
+      id,
+      status,
+      currentLoadKg,
+      assignedOrderId,
+      locationNode,
+    })),
+  };
+}
+
 test("available inventory is total minus reserved and rejects invalid quantities", () => {
   const resource = { totalQuantity: 100, reservedQuantity: 25 };
   assert.equal(availableQuantity(resource), 75);
@@ -40,12 +54,36 @@ test("API parsers accept only known routes, orders, closures, and fields", () =>
     requestId: "ORD-142",
     closures: ["malkajgiri-secunderabad"],
   });
+  const scenario = coordinationSnapshot(createDemoWorkflowState());
+  assert.deepEqual(parseCoordinationRequest({ requestId: "ORD-142", scenario }).scenario, scenario);
   assert.throws(() => parseRouteRequest([]), ApiInputError);
   assert.throws(() => parseRouteRequest({ origin: "unknown", destination: "secunderabad" }), /known route node/);
   assert.throws(() => parseRouteRequest({ origin: "malkajgiri", destination: "secunderabad", closures: ["not-a-road"] }), /known road IDs/);
   assert.throws(() => parseRouteRequest({ origin: "malkajgiri", destination: "secunderabad", extra: true }), /unsupported fields/);
   assert.throws(() => parseCoordinationRequest({ requestId: "ORD-999" }), /known demo order/);
   assert.throws(() => parseCoordinationRequest({ requestId: "ORD-142", closures: ["malkajgiri-secunderabad", "malkajgiri-secunderabad"] }), /unique/);
+  assert.throws(() => parseCoordinationRequest({
+    requestId: "ORD-142",
+    scenario: { ...scenario, resources: scenario.resources.slice(1) },
+  }), /every known resource/);
+  assert.throws(() => parseCoordinationRequest({
+    requestId: "ORD-142",
+    scenario: {
+      ...scenario,
+      resources: scenario.resources.map((resource, index) => index === 0
+        ? { ...resource, totalQuantity: Number.MAX_SAFE_INTEGER }
+        : resource),
+    },
+  }), /invalid resource quantities/);
+  assert.throws(() => parseCoordinationRequest({
+    requestId: "ORD-142",
+    scenario: {
+      ...scenario,
+      vehicles: scenario.vehicles.map((vehicle) => vehicle.id === "VH-021"
+        ? { ...vehicle, status: "IN_TRANSIT", assignedOrderId: null }
+        : vehicle),
+    },
+  }), /invalid vehicle details|status conflicts/);
 });
 
 test("JSON request reader validates content type, syntax, and streamed size", async () => {
@@ -236,7 +274,7 @@ test("weather request cancellation is forwarded to the upstream request", async 
   assert.equal(result.current.temperatureC, null);
 });
 
-test("coordination produces six execution records and never dispatches", async () => {
+test("coordination runs incident intake, five specialists, and central synthesis without dispatch", async () => {
   const weather = {
     location: { id: "hyderabad", name: "Hyderabad", latitude: 17.385, longitude: 78.4867 },
     source: "FALLBACK",
@@ -248,12 +286,21 @@ test("coordination produces six execution records and never dispatches", async (
     risk: { level: "UNKNOWN", explanation: "Not available" },
   };
   const result = await executeCoordination("ORD-142", async () => weather);
-  assert.equal(result.executions.length, 6);
+  assert.equal(result.executions.length, 7);
   assert.ok(result.executions.every((execution) => execution.status === "SUCCEEDED"));
+  assert.ok(result.executions.every((execution) =>
+    execution.executionId &&
+    execution.decision &&
+    execution.reasoningSummary &&
+    execution.startedAt &&
+    execution.completedAt &&
+    execution.output !== null,
+  ));
   assert.equal(result.plan.dispatchAllowed, false);
   assert.equal(result.plan.status, "REQUIRES_HUMAN_APPROVAL");
   assert.equal(result.persistence, "NOT_PERSISTED");
   assert.deepEqual(result.executions.map((execution) => execution.agentId), [
+    "central-coordination",
     "weather-intelligence",
     "resource-intelligence",
     "fleet-monitoring",
@@ -261,6 +308,14 @@ test("coordination produces six execution records and never dispatches", async (
     "delivery-order-management",
     "central-coordination",
   ]);
+  assert.equal(result.executions[0].stage, "INTAKE");
+  assert.equal(result.executions[6].stage, "SYNTHESIS");
+  assert.equal(result.plan.incident.id, "INC-0042");
+  assert.equal(result.plan.resourceAssessment.find((line) => line.resourceId === "water")?.shortage, 0);
+  assert.equal(result.plan.vehicleId, "VH-021");
+  assert.ok(result.plan.alternativeRoutes.length > 0);
+  assert.ok(result.plan.unresolvedRisks.some((risk) => risk.includes("no route is safety-verified")));
+  assert.equal(result.plan.decision, "Present the coordinated proposal for simulated human approval.");
   assert.ok(result.plan.warnings.some((warning) => warning.includes("Live weather unavailable")));
   assert.ok(result.plan.route.edges.includes("malkajgiri-secunderabad") === false);
 });
@@ -268,17 +323,86 @@ test("coordination produces six execution records and never dispatches", async (
 test("coordination blocks invalid orders and does not expose failed-agent internals", async () => {
   const weather = await getWeatherSnapshot("hyderabad", async () => new Response("unavailable", { status: 503 }));
   const result = await executeCoordination("ORD-140", async () => weather);
-  assert.equal(result.executions.length, 6);
-  assert.equal(result.executions.find((execution) => execution.agentId === "delivery-order-management")?.status, "FAILED");
+  assert.equal(result.executions.length, 7);
+  assert.equal(result.executions.find((execution) => execution.agentId === "delivery-order-management")?.status, "SUCCEEDED");
+  assert.match(result.executions.find((execution) => execution.agentId === "delivery-order-management")?.decision, /Do not present/);
   assert.equal(result.plan.status, "BLOCKED");
   assert.equal(result.plan.dispatchAllowed, false);
 
   const failedWeather = await executeCoordination("ORD-142", async () => {
     throw new Error("weather feed failed");
   });
-  assert.equal(failedWeather.executions[0].status, "FAILED");
+  const failedWeatherExecution = failedWeather.executions.find((execution) => execution.agentId === "weather-intelligence");
+  assert.equal(failedWeatherExecution?.status, "FAILED");
   assert.equal(failedWeather.plan.status, "BLOCKED");
-  assert.ok(failedWeather.executions[0].error);
+  assert.ok(failedWeatherExecution?.error);
   assert.ok(!JSON.stringify(failedWeather).includes("weather feed failed"));
   assert.equal(failedWeather.plan.dispatchAllowed, false);
+});
+
+test("coordination consumes session inventory, fleet, and order state before proposing", async () => {
+  const weather = await getWeatherSnapshot("hyderabad", async () => new Response("unavailable", { status: 503 }));
+  const initial = createDemoWorkflowState();
+  const shortStock = {
+    ...initial,
+    resources: initial.resources.map((resource) => resource.id === "water"
+      ? { ...resource, totalQuantity: 100, reservedQuantity: 0 }
+      : resource),
+  };
+  const shortagePlan = await executeCoordination(
+    "ORD-142",
+    async () => weather,
+    ["malkajgiri-secunderabad"],
+    coordinationSnapshot(shortStock),
+  );
+  assert.equal(shortagePlan.plan.status, "BLOCKED");
+  assert.equal(shortagePlan.plan.resourceAssessment.find((line) => line.resourceId === "water")?.shortage, 2300);
+  assert.equal(shortagePlan.plan.dispatchAllowed, false);
+
+  const rejected = {
+    ...initial,
+    orders: initial.orders.map((order) => order.id === "ORD-142" ? { ...order, status: "REJECTED" } : order),
+  };
+  const rejectedPlan = await executeCoordination(
+    "ORD-142",
+    async () => weather,
+    ["malkajgiri-secunderabad"],
+    coordinationSnapshot(rejected),
+  );
+  assert.equal(rejectedPlan.request.status, "REJECTED");
+  assert.equal(rejectedPlan.plan.status, "BLOCKED");
+  assert.match(rejectedPlan.plan.reasoningSummary, /Order is REJECTED/);
+});
+
+test("coordinated proposal remains approval-gated throughout the simulated delivery lifecycle", async () => {
+  const weather = await getWeatherSnapshot("hyderabad", async () => new Response("unavailable", { status: 503 }));
+  let state = createDemoWorkflowState();
+  const proposal = await executeCoordination(
+    "ORD-142",
+    async () => weather,
+    ["malkajgiri-secunderabad"],
+    coordinationSnapshot(state),
+  );
+  assert.equal(proposal.plan.status, "REQUIRES_HUMAN_APPROVAL");
+  assert.equal(proposal.plan.dispatchAllowed, false);
+
+  state = applyDemoWorkflowAction(state, "ORD-142", "APPROVE");
+  state = applyDemoWorkflowAction(state, "ORD-142", "RESERVE");
+  state = applyDemoWorkflowAction(state, "ORD-142", "ASSIGN_VEHICLE");
+  state = applyDemoWorkflowAction(state, "ORD-142", "SIMULATE_DEPARTURE");
+  const inTransitPlan = await executeCoordination(
+    "ORD-142",
+    async () => weather,
+    ["malkajgiri-secunderabad"],
+    coordinationSnapshot(state),
+  );
+  assert.equal(inTransitPlan.plan.status, "BLOCKED");
+  assert.equal(inTransitPlan.plan.dispatchAllowed, false);
+
+  for (let step = 0; step < 4; step++) {
+    state = applyDemoWorkflowAction(state, "ORD-142", "ADVANCE_DELIVERY");
+  }
+  assert.equal(state.orders.find((order) => order.id === "ORD-142")?.status, "DELIVERED");
+  assert.equal(state.vehicles.find((vehicle) => vehicle.id === "VH-021")?.status, "AVAILABLE");
+  assert.equal(state.resources.find((resource) => resource.id === "water")?.reservedQuantity, 0);
 });
